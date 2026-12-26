@@ -1,0 +1,4 @@
+interface:
+  display_name: "MIDI onset check"
+  short_description: "Compare note timing in two MIDI exports offline"
+  default_prompt: "Use $midi-onset-check to locate the first note that moved in my MIDI export."

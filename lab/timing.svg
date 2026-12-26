@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 274" role="img" aria-label="Two rows of note attacks. A is above B. Lines connect matching hits.">
+<rect width="980" height="274" rx="16" fill="#152934"/>
+<g font-family="ui-monospace,monospace" font-size="16" fill="#a6bfce">
+<text x="30" y="36" font-size="14" letter-spacing="2">ATTACK TIME</text>
+<text x="932" y="36" font-size="14" text-anchor="end">B − A   /   48000 Hz</text>
+<line x1="108.00" x2="108.00" y1="55" y2="220" stroke="#35505e" stroke-dasharray="3 5"/>
+<text x="108.00" y="250" text-anchor="middle">0.00s</text>
+<line x1="211.00" x2="211.00" y1="55" y2="220" stroke="#35505e" stroke-dasharray="3 5"/>
+<line x1="314.00" x2="314.00" y1="55" y2="220" stroke="#35505e" stroke-dasharray="3 5"/>
+<text x="314.00" y="250" text-anchor="middle">1.00s</text>
+<line x1="417.00" x2="417.00" y1="55" y2="220" stroke="#35505e" stroke-dasharray="3 5"/>
+<line x1="520.00" x2="520.00" y1="55" y2="220" stroke="#35505e" stroke-dasharray="3 5"/>
+<text x="520.00" y="250" text-anchor="middle">2.00s</text>
+<line x1="623.00" x2="623.00" y1="55" y2="220" stroke="#35505e" stroke-dasharray="3 5"/>
+<line x1="726.00" x2="726.00" y1="55" y2="220" stroke="#35505e" stroke-dasharray="3 5"/>
+<text x="726.00" y="250" text-anchor="middle">3.00s</text>
+<line x1="829.00" x2="829.00" y1="55" y2="220" stroke="#35505e" stroke-dasharray="3 5"/>
+<line x1="932.00" x2="932.00" y1="55" y2="220" stroke="#35505e" stroke-dasharray="3 5"/>
+<text x="932.00" y="250" text-anchor="middle">4.00s</text>
+<text x="31" y="95" font-size="24" font-weight="700" fill="#86e2c5">A</text>
+<path d="M75 88 H938" stroke="#65828b"/>
+<text x="31" y="195" font-size="24" font-weight="700" fill="#ff9f6a">B</text>
+<path d="M75 188 H938" stroke="#65828b"/>
+<path d="M108.00 88 L108.00 188" stroke="#566c78" stroke-width="1.5"/>
+<path d="M211.00 88 L211.00 188" stroke="#566c78" stroke-width="1.5"/>
+<path d="M314.00 88 L314.00 188" stroke="#566c78" stroke-width="1.5"/>
+<path d="M417.00 88 L396.40 188" stroke="#ffba8c" stroke-width="1.5"/>
+<path d="M520.00 88 L478.80 188" stroke="#ffba8c" stroke-width="4"/>
+<path d="M623.00 88 L602.40 188" stroke="#ffba8c" stroke-width="1.5"/>
+<path d="M726.00 88 L726.00 188" stroke="#566c78" stroke-width="1.5"/>
+<path d="M829.00 88 L829.00 188" stroke="#566c78" stroke-width="1.5"/>
+<path d="M108.00 73 v30" stroke-linecap="round" stroke-width="9" stroke="#86e2c5"><title>Attack 1 at 0 ms</title></path>
+<path d="M108.00 173 v30" stroke-linecap="round" stroke-width="9" stroke="#ff9f6a"><title>Attack 1 at 0 ms</title></path>
+<path d="M211.00 73 v30" stroke-linecap="round" stroke-width="9" stroke="#86e2c5"><title>Attack 2 at 500 ms</title></path>
+<path d="M211.00 173 v30" stroke-linecap="round" stroke-width="9" stroke="#ff9f6a"><title>Attack 2 at 500 ms</title></path>
+<path d="M314.00 73 v30" stroke-linecap="round" stroke-width="9" stroke="#86e2c5"><title>Attack 3 at 1000 ms</title></path>
+<path d="M314.00 173 v30" stroke-linecap="round" stroke-width="9" stroke="#ff9f6a"><title>Attack 3 at 1000 ms</title></path>
+<path d="M417.00 73 v30" stroke-linecap="round" stroke-width="9" stroke="#86e2c5"><title>Attack 4 at 1500 ms</title></path>
+<path d="M396.40 173 v30" stroke-linecap="round" stroke-width="9" stroke="#ff9f6a"><title>Attack 4 at 1400 ms</title></path>
+<path d="M520.00 73 v30" stroke-linecap="round" stroke-width="9" stroke="#86e2c5"><title>Attack 5 at 2000 ms</title></path>
+<path d="M478.80 173 v30" stroke-linecap="round" stroke-width="9" stroke="#ff9f6a"><title>Attack 5 at 1800 ms</title></path>
+<rect x="421.4" y="121" width="156" height="34" rx="7" fill="#ffe7cb"/>
+<text x="499.4" y="143" font-weight="700" fill="#142933" text-anchor="middle">-200 ms</text>
+<path d="M623.00 73 v30" stroke-linecap="round" stroke-width="9" stroke="#86e2c5"><title>Attack 6 at 2500 ms</title></path>
+<path d="M602.40 173 v30" stroke-linecap="round" stroke-width="9" stroke="#ff9f6a"><title>Attack 6 at 2400 ms</title></path>
+<path d="M726.00 73 v30" stroke-linecap="round" stroke-width="9" stroke="#86e2c5"><title>Attack 7 at 3000 ms</title></path>
+<path d="M726.00 173 v30" stroke-linecap="round" stroke-width="9" stroke="#ff9f6a"><title>Attack 7 at 3000 ms</title></path>
+<path d="M829.00 73 v30" stroke-linecap="round" stroke-width="9" stroke="#86e2c5"><title>Attack 8 at 3500 ms</title></path>
+<path d="M829.00 173 v30" stroke-linecap="round" stroke-width="9" stroke="#ff9f6a"><title>Attack 8 at 3500 ms</title></path>
+</g></svg>

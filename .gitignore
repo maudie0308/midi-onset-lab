@@ -1,0 +1,7 @@
+node_modules/
+.scratch/
+.DS_Store
+*.local
+*.log
+*.mid
+!fixtures/*.mid

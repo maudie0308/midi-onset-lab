@@ -1,0 +1,501 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>MIDI Onset Lab</title>
+<style>
+:root{color-scheme:light;--ink:#152934;--soft:#49616b;--paper:#f5f4ed;--edge:#cbd2ce;--green:#056952}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink)}
+main{max-width:1080px;width:92%;margin:0 auto;padding:30px 0 52px}section,header,footer{margin:18px 0}
+.brand,.tag,label,th,.small{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.07em;text-transform:uppercase}
+header,.row,.control,.choices,.audio{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.row,header{justify-content:space-between}
+header{border-bottom:1px solid var(--edge);padding-bottom:12px;margin-top:0}.brand{letter-spacing:.14em}.brand i{display:inline-block;width:24px;height:15px;margin-right:9px;vertical-align:middle;background:repeating-linear-gradient(100deg,var(--green) 0 3px,transparent 3px 7px)}
+h1{font-size:clamp(29px,4.4vw,54px);line-height:1.08;letter-spacing:-.045em;margin:26px 0 8px;max-width:980px}p{margin:5px 0 12px;color:var(--soft)}.tag{color:var(--green)}.choices{gap:5px}
+button,select,.pick{line-height:1.2;font-family:inherit;font-size:14px;font-weight:600;padding:10px 14px;border:1px solid #a7b4b4;background:transparent;border-radius:8px;color:var(--ink);cursor:pointer}
+button:hover,select:hover,.pick:hover{background:#e3e9e4}button[aria-pressed=true],button.primary{background:var(--ink);border-color:var(--ink);color:#fff}button:disabled{opacity:.52;cursor:default}
+button:focus-visible,select:focus-visible,summary:focus-visible,.pick:focus-within{outline:3px solid #086c89;outline-offset:3px}.note{font-size:14px;color:var(--soft)}
+#plot{display:flex;border-radius:16px;overflow:hidden;background:var(--ink);align-items:center;justify-content:center}#plot svg{width:100%;min-width:0;height:auto}
+#plot p{color:#fff;padding:48px 28px;font-size:18px}#metrics{display:grid;grid-template-columns:repeat(4,1fr);padding:16px 0;border-block:1px solid var(--edge);gap:16px;margin-bottom:16px}
+#metrics b{display:block;font-size:clamp(21px,3vw,32px);letter-spacing:-.04em;font-variant-numeric:tabular-nums}#metrics .small{color:var(--soft)}
+.lower{background:#fffef9;border:1px solid var(--edge);border-radius:12px;padding:16px 20px}.lower summary{font-weight:650;cursor:pointer;line-height:1.6}
+.picks{display:flex;gap:12px;flex-wrap:wrap;margin:14px 0 8px}.pick{position:relative;text-transform:none;letter-spacing:normal;overflow:hidden}.pick input{position:absolute;width:100%;height:100%;opacity:0;inset:0;cursor:pointer}
+.scroll{overflow:auto;max-height:340px}table{width:100%;border-collapse:collapse;white-space:nowrap;font-variant-numeric:tabular-nums;text-align:right}
+td,th{padding:8px 12px;border-bottom:1px solid #e2e5df}th{color:var(--soft);position:sticky;top:0;background:#fffef9}td:first-child,th:first-child{text-align:left}
+tr.shift{background:#fff0dc}code,pre{font:13px/1.6 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}footer{font-size:14px;color:var(--soft)}details+details{border-top:1px solid var(--edge);margin-top:12px;padding-top:12px}
+@media(max-width:680px){main{padding-top:18px}.row{gap:12px}button,select{padding:10px;font-size:13px}.choices{gap:5px}#metrics{grid-template-columns:repeat(2,1fr)}#plot{overflow:auto;justify-content:flex-start}#plot svg{min-width:570px}.lower{padding:12px}.note{font-size:13px}.small,.tag,.brand{font-size:11px}}
+</style>
+</head>
+<body>
+<main>
+<header><span class="brand"><i></i>MIDI Onset Lab</span><span class="tag">Offline · No uploads</span></header>
+<h1 id="title">Same length, different timing</h1>
+<p id="desc" aria-live="polite"></p>
+<section class="row">
+<div class="choices" aria-label="Examples"><button data-case="bend">Hidden drift</button><button data-case="corrected">Retimed hits</button><button data-case="frame">Below one frame</button></div>
+<div class="control"><label for="rate">Sample rate</label><select id="rate"><option>44100</option><option selected>48000</option><option>96000</option><option>192000</option></select><span>Hz</span></div>
+</section>
+<div id="plot"></div>
+<section class="row">
+<div class="audio"><button id="play" class="primary">Play both</button><button id="left">A only</button><button id="right">B only</button><button id="stop" disabled>Stop</button></div>
+<span id="ear" class="note" role="status">A clicks low · B clicks high</span>
+</section>
+<div id="metrics"></div>
+<section class="lower">
+<details id="local"><summary>Compare your own MIDI files</summary>
+<p class="note">Format 0 or 1, PPQ time, single port, 4 MiB each. Filenames and song text stay out of reports. Choose two local files to compare them automatically.</p>
+<div class="picks"><label class="pick"><span id="la">Choose reference A</span><input id="a" type="file" accept=".mid,.midi" aria-label="Choose reference A"></label><label class="pick"><span id="lb">Choose export B</span><input id="b" type="file" accept=".mid,.midi" aria-label="Choose export B"></label></div>
+<p id="inputStatus" role="status" class="note"></p></details>
+<details id="data"><summary>Inspect individual attacks</summary>
+<p class="note">B minus A. Early arrivals have negative values. Attack numbering starts at 1. The view shows up to 200 rows, including the first change and the peak.</p>
+<div class="scroll"><table><thead><tr><th>#</th><th>Ch / pitch</th><th>A tick</th><th>B tick</th><th>A ms</th><th>B ms</th><th>Δ ms</th><th>Δ frames</th></tr></thead><tbody id="list"></tbody></table></div>
+<p><button id="save">Save full JSON locally</button></p>
+<p class="note">A full report includes numerical note and timing information. Share it only if appropriate.</p></details>
+<details><summary>How to check the result</summary>
+<p id="why"></p>
+<p>Each file has its own clock. Sum the elapsed ticks times the tempo in effect, divide by PPQ and round only the absolute sample positions. Pair the nth attack per channel and pitch. End time includes silence. This test leaves note lengths, pedals and audio rendering out.</p>
+<p>Use <code>npm run verify</code> in the source repository to check the Knolo search for “Can the drummer drift in the middle?” The following is the bundled example citation. It covers the search only. This static page makes no queries.</p><pre id="cite"></pre></details>
+</section>
+<footer>Original synthetic examples · Apache-2.0 · Click sounds illustrate attack timing only.</footer>
+</main>
+<script type="module">
+const clips = {"straight":[77,84,104,100,0,0,0,6,0,0,0,1,1,224,77,84,114,107,0,0,0,68,0,153,36,92,120,36,0,130,104,153,42,66,120,42,0,130,104,153,38,92,120,38,0,130,104,153,42,66,120,42,0,130,104,153,36,92,120,36,0,130,104,153,42,66,120,42,0,130,104,153,38,92,120,38,0,130,104,153,46,66,120,46,0,130,104,255,47,0],"bend":[77,84,104,100,0,0,0,6,0,1,0,2,3,192,77,84,114,107,0,0,0,36,0,255,81,3,7,161,32,143,0,255,81,3,6,26,128,143,0,255,81,3,9,39,192,143,0,255,81,3,7,161,32,143,0,255,47,0,77,84,114,107,0,0,0,76,0,153,36,92,129,112,36,0,133,80,153,42,66,129,112,42,0,133,80,153,38,92,129,112,38,0,133,80,153,42,66,129,112,42,0,133,80,153,36,92,129,112,36,0,133,80,153,42,66,129,112,42,0,133,80,153,38,92,129,112,38,0,133,80,153,46,66,129,112,46,0,133,80,255,47,0],"corrected":[77,84,104,100,0,0,0,6,0,1,0,2,3,192,77,84,114,107,0,0,0,36,0,255,81,3,7,161,32,143,0,255,81,3,6,26,128,143,0,255,81,3,9,39,192,143,0,255,81,3,7,161,32,143,0,255,47,0,77,84,114,107,0,0,0,76,0,153,36,92,129,112,36,0,133,80,153,42,66,129,112,42,0,133,80,153,38,92,129,112,38,0,135,64,153,42,66,129,112,42,0,134,32,153,36,92,129,112,36,0,132,48,153,42,66,129,112,42,0,132,48,153,38,92,129,112,38,0,133,80,153,46,66,129,112,46,0,133,80,255,47,0],"frame-a":[77,84,104,100,0,0,0,6,0,0,0,1,127,255,77,84,114,107,0,0,0,12,1,144,72,80,79,128,72,32,40,255,47,0],"frame-b":[77,84,104,100,0,0,0,6,0,0,0,1,127,255,77,84,114,107,0,0,0,12,2,144,72,80,78,128,72,32,40,255,47,0]};
+const receipt = {
+  "version": "knolo-verified-answer-v1",
+  "bundleSha256": "sha256-ee17f2fbe8b98830b80408f6a04a2e0a4862780ad12836f03b17409a8a42f82a",
+  "pack": {
+    "byteSha256": "02525c7f4a27decf1affe1ee7962fcdda1d6bc1f9de19758033772892ba618cf",
+    "stateRoot": "sha256-9ecaa06e2347ab008db0c841977855ce3a244d95105ed65751e30f51d240dafe"
+  }
+};
+// A read-only subset of Standard MIDI Files, shared by the CLI and the offline page.
+// Track text, lyrics and other free-form payloads are never decoded or copied.
+const MAX_BYTES = 4 * 1024 * 1024;
+const MAX_EVENTS = 100000;
+const MAX_NOTES = 20000;
+class Review extends Error {}
+function need(ok, why) {
+  if (!ok) throw new Review(why);
+}
+
+class Cursor {
+  constructor(bytes) {
+    this.data = bytes;
+    this.pos = 0;
+    this.end = bytes.length;
+  }
+  byte() {
+    need(this.pos < this.end, 'Truncated event or chunk.');
+    return this.data[this.pos++];
+  }
+  uint(n) {
+    let value = 0;
+    for (let i = 0; i < n; i++) value = value * 256 + this.byte();
+    return value;
+  }
+  tag(name) {
+    for (const c of name) need(this.byte() === c.charCodeAt(0), 'Expected ' + name + '.');
+  }
+  vlq() {
+    let value = 0;
+    for (let i = 0; i < 4; i++) {
+      const b = this.byte();
+      value = value * 128 + (b & 127);
+      if (b < 128) return value;
+    }
+    throw new Review('Delta or length exceeds four MIDI bytes.');
+  }
+  skip(n) {
+    need(n <= this.end - this.pos, 'Payload runs beyond its track.');
+    this.pos += n;
+  }
+}
+
+function byTime(a, b) {
+  return a.tick - b.tick || a.channel - b.channel || a.pitch - b.pitch;
+}
+
+// Once events are sorted, a single sweep integrates each interval exactly once.
+// elapsed / ppq is time in microseconds, regardless of the magnitude of elapsed.
+function applyClock(notes, endTick, changes) {
+  let tempo = 500000n, elapsed = 0n, last = 0, next = 0;
+  function clockAt(tick) {
+    while (next < changes.length && changes[next].tick <= tick) {
+      const change = changes[next++];
+      elapsed += BigInt(change.tick - last) * tempo;
+      last = change.tick;
+      tempo = BigInt(change.tempo);
+    }
+    return elapsed + BigInt(tick - last) * tempo;
+  }
+  for (const event of notes) event.elapsed = clockAt(event.tick);
+  return clockAt(endTick);
+}
+
+function readMidi(bytes) {
+  need(bytes instanceof Uint8Array && bytes.length <= MAX_BYTES, 'Expected at most 4 MiB of MIDI bytes.');
+  const r = new Cursor(bytes);
+  r.tag('MThd');
+  need(r.uint(4) === 6, 'Use a standard six-byte header.');
+  const format = r.uint(2), tracks = r.uint(2), ppq = r.uint(2);
+  need(format < 2, 'Asynchronous songs need a separate time origin.');
+  need(tracks > 0 && tracks <= 256 && (format === 1 || tracks === 1), 'Unexpected track count.');
+  need(ppq > 0 && ppq < 32768, 'Expected PPQ timing. Check SMPTE files separately.');
+  const changes = [], notes = [];
+  let events = 0, endTick = 0;
+  for (let track = 0; track < tracks; track++) {
+    r.tag('MTrk');
+    const size = r.uint(4);
+    need(size <= bytes.length - r.pos, 'Truncated track.');
+    r.end = r.pos + size;
+    let tick = 0, running = 0, ended = false;
+    while (r.pos < r.end) {
+      need(++events <= MAX_EVENTS, 'More than 100000 events. Compare smaller clips.');
+      tick += r.vlq(); // Max tick < 100000 * (2^28 - 1), safely within Number.
+      let status = r.byte();
+      if (status < 128) {
+        need(running, 'Data byte without running status.');
+        status = running;
+        r.pos--;
+      }
+      running = status < 240 ? status : 0;
+      if (status === 255) {
+        const kind = r.byte(), length = r.vlq();
+        need(kind < 128, 'Invalid meta event type.');
+        if (kind === 47) {
+          need(length === 0 && r.pos === r.end, 'End of track must be empty and last.');
+          ended = true;
+        } else if (kind === 81) {
+          need(track === 0 && length === 3, 'Expect a three-byte tempo on track zero.');
+          const tempo = r.uint(3);
+          need(tempo > 0, 'Tempo cannot be zero.');
+          const prev = changes.at(-1);
+          need(prev?.tick !== tick || prev.tempo === tempo, 'Conflicting tempos at one tick.');
+          changes.push({tick, tempo});
+        } else {
+          need(![33, 84].includes(kind), 'MIDI port or SMPTE offset needs a routing or sync decision.');
+          r.skip(length);
+        }
+        continue;
+      }
+      need(status < 240, 'System or SysEx event needs device-specific review.');
+      const command = status >> 4;
+      const data1 = r.byte(), data2 = command === 12 || command === 13 ? 0 : r.byte();
+      need(data1 < 128 && data2 < 128, 'Expected seven-bit channel data.');
+      if (command === 9 && data2 !== 0) {
+        need(notes.length < MAX_NOTES, 'More than 20000 attacks. Compare smaller clips.');
+        notes.push({tick, channel: (status & 15) + 1, pitch: data1, track});
+      }
+    }
+    need(ended, 'Missing end of track.');
+    endTick = Math.max(endTick, tick);
+    r.end = bytes.length;
+  }
+  need(r.pos === bytes.length, 'Extra bytes after the last track.');
+  need(notes.length, 'No nonzero Note On attacks found.');
+  notes.sort(byTime);
+  const counts = new Map();
+  for (let i = 0; i < notes.length; i++) {
+    const n = notes[i];
+    need(!i || byTime(notes[i - 1], n) !== 0, 'Simultaneous repeated pitch on one channel. Isolate voices.');
+    const key = n.channel * 128 + n.pitch;
+    n.occurrence = (counts.get(key) || 0) + 1;
+    counts.set(key, n.occurrence);
+  }
+  const end = applyClock(notes, endTick, changes);
+  return {format, tracks, ppq, changes, notes, endTick, end};
+}
+
+function stamp(n, ppq, sampleRate) {
+  const d = BigInt(ppq);
+  const unit = d * 1000000n;
+  const frame = (n * BigInt(sampleRate) + unit / 2n) / unit;
+  need(frame <= BigInt(Number.MAX_SAFE_INTEGER), 'Frame index too large to display safely.');
+  return {microseconds: n + '/' + d, ms: Number(n) / (ppq * 1000), frame: Number(frame)};
+}
+function span(x, y, a, b, rate) {
+  const left = stamp(x, a.ppq, rate), right = stamp(y, b.ppq, rate);
+  const num = y * BigInt(a.ppq) - x * BigInt(b.ppq);
+  const den = a.ppq * b.ppq;
+  return {a: left, b: right, matches: num === 0n,
+    deltaUs: num + '/' + den, deltaMs: Number(num) / (1000 * den),
+    deltaFrames: right.frame - left.frame};
+}
+function identity(n) {
+  return [n.channel, n.pitch, n.occurrence].join('/');
+}
+function profile(song) {
+  return {format: song.format, ppq: song.ppq, tracks: song.tracks, endTick: song.endTick,
+    tempoEvents: song.changes.length};
+}
+
+function compareMidi(reference, candidate, rate = 48000) {
+  need(Number.isInteger(rate) && rate >= 8000 && rate <= 384000, 'Choose an integer rate from 8000 to 384000 Hz.');
+  const a = readMidi(reference), b = readMidi(candidate);
+  need(a.notes.length === b.notes.length, 'Attack counts differ. Inspect missing or extra hits first.');
+  const others = new Map(b.notes.map(n => [identity(n), n]));
+  const rows = a.notes.map((n, index) => {
+    const mate = others.get(identity(n));
+    need(mate, 'Channel, pitch or occurrence differs. Inspect routing and edits first.');
+    return {index: index + 1, channel: n.channel, pitch: n.pitch, occurrence: n.occurrence,
+      tickA: n.tick, tickB: mate.tick, trackA: n.track, trackB: mate.track,
+      ...span(n.elapsed, mate.elapsed, a, b, rate)};
+  });
+  const changed = rows.filter(r => !r.matches);
+  // All differences share the same denominator. Avoid floating-point peak ties.
+  function magnitude(row) {
+    const n = BigInt(row.deltaUs.split('/')[0]);
+    return n < 0n ? -n : n;
+  }
+  const peak = changed.reduce((p, r) => !p || magnitude(r) > magnitude(p) ? r : p, null);
+  return {status: changed.length ? 'moved' : 'aligned', sampleRate: rate,
+    reference: profile(a), candidate: profile(b),
+    end: span(a.end, b.end, a, b, rate), attacks: rows.length,
+    moved: changed.length, framesChanged: rows.filter(r => r.deltaFrames !== 0).length,
+    first: changed[0]?.index ?? null, peak: peak?.index ?? null, rows};
+}
+
+// This view is made only from the comparator's numerical output.
+function plot(report) {
+  const end = Math.max(report.end.a.ms, report.end.b.ms, 0.0001);
+  const x = ms => (108 + 824 * ms / end).toFixed(2);
+  const rows = report.rows.length <= 200 ? report.rows : report.rows
+    .filter(row => row.index === report.peak || row.index === report.first ||
+      (row.index - 1) % Math.ceil(report.rows.length / 196) === 0);
+  const digits = end < 10 ? 3 : 2;
+  const s = [
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 274" role="img" aria-label="Two rows of note attacks. A is above B. Lines connect matching hits.">',
+    '<rect width="980" height="274" rx="16" fill="#152934"/>',
+    '<g font-family="ui-monospace,monospace" font-size="16" fill="#a6bfce">',
+    '<text x="30" y="36" font-size="14" letter-spacing="2">ATTACK TIME</text>',
+    '<text x="932" y="36" font-size="14" text-anchor="end">B − A   /   ' + report.sampleRate + ' Hz</text>'
+  ];
+  for (let i = 0; i <= 8; i++) {
+    const pos = x(end * i / 8);
+    const stamp = (end * i / 8 / (end < 1000 ? 1 : 1000)).toFixed(digits) + (end < 1000 ? 'ms' : 's');
+    s.push('<line x1="' + pos + '" x2="' + pos + '" y1="55" y2="220" stroke="#35505e" stroke-dasharray="3 5"/>');
+    if (!(i % 2)) s.push('<text x="' + pos + '" y="250" text-anchor="middle">' + stamp + '</text>');
+  }
+  for (const [label, y, color] of [['A',88,'#86e2c5'], ['B',188,'#ff9f6a']]) {
+    s.push('<text x="31" y="' + (y + 7) + '" font-size="24" font-weight="700" fill="' + color + '">' + label + '</text>',
+      '<path d="M75 ' + y + ' H938" stroke="#65828b"/>');
+  }
+  for (const row of rows) {
+    const l = x(row.a.ms), r = x(row.b.ms);
+    s.push('<path d="M' + l + ' 88 L' + r + ' 188" stroke="' +
+      (row.matches ? '#566c78' : '#ffba8c') + '" stroke-width="' + (row.index === report.peak ? 4 : 1.5) + '"/>');
+  }
+  for (const row of rows) {
+    for (const [ms, y, color] of [[row.a.ms, 88, '#86e2c5'], [row.b.ms, 188, '#ff9f6a']]) {
+      const pos = x(ms);
+      s.push('<path d="M' + pos + ' ' + (y - 15) + ' v30" stroke-linecap="round" stroke-width="' +
+        (rows.length < 40 ? 9 : 3) + '" stroke="' + color + '"><title>Attack ' + row.index +
+        ' at ' + ms + ' ms</title></path>');
+    }
+    if (row.index === report.peak) {
+      const xPos = Math.max(130, Math.min(885, (Number(x(row.a.ms)) + Number(x(row.b.ms))) / 2));
+      const delta = (row.deltaMs > 0 ? '+' : '') + Number(row.deltaMs.toPrecision(5));
+      s.push('<rect x="' + (xPos - 78) + '" y="121" width="156" height="34" rx="7" fill="#ffe7cb"/>',
+        '<text x="' + xPos + '" y="143" font-weight="700" fill="#142933" text-anchor="middle">' + delta + ' ms</text>');
+    }
+  }
+  if (rows.length < report.rows.length) s.push('<text x="490" y="36" text-anchor="middle">Sampled view</text>');
+  return s.concat('</g></svg>').join('\n');
+}
+
+// Inlined with the shared comparison module by tools/lab.mjs.
+const el = id => document.getElementById(id);
+const cases = [...document.querySelectorAll('[data-case]')];
+const player = ['play', 'left', 'right'].map(el);
+const example = key => Uint8Array.from(clips[key]);
+const nice = n => String(Number(n.toPrecision(6)));
+const tell = (id, message) => { el(id).textContent = message; };
+let report, pair, generation = 0, audio = null, timer;
+let mode;
+tell('cite', JSON.stringify(receipt, null, 2));
+
+function halt() {
+  clearTimeout(timer);
+  if (audio) audio.close().catch(() => {});
+  audio = null;
+  el('stop').disabled = true;
+  if (report && !player[0].disabled) tell('ear', 'A clicks low · B clicks high');
+}
+function reset() {
+  halt();
+  report = undefined;
+  player.forEach(button => { button.disabled = true; });
+  el('save').disabled = true;
+  for (const id of ['plot','metrics','list','why']) el(id).replaceChildren();
+}
+function warn(reason) {
+  reset();
+  tell('title', 'Review needed');
+  tell('desc', 'No alignment verdict was issued.');
+  const p = document.createElement('p');
+  p.textContent = reason;
+  el('plot').append(p);
+  tell('ear', 'Playback unavailable');
+}
+function metric(label, value) {
+  const wrapper = document.createElement('div');
+  const text = document.createElement('span'), strong = document.createElement('b');
+  text.className = 'small';
+  text.textContent = label;
+  strong.textContent = value;
+  wrapper.append(text, strong);
+  el('metrics').append(wrapper);
+}
+function render() {
+  reset();
+  if (!pair) return;
+  try {
+    report = compareMidi(pair[0], pair[1], Number(el('rate').value));
+  } catch (error) {
+    warn(error instanceof Review ? error.message : 'Check that both files are supported.');
+    return;
+  }
+  const r = report, hit = r.rows[r.peak - 1];
+  const peak = hit ? nice(hit.deltaMs) + ' ms' : '0 ms';
+  const same = r.end.matches;
+  tell('title', r.moved ? same ? 'Same length, different timing' : 'Attacks and end time moved'
+    : same ? 'Different files can land together' : 'Same attacks, different endings');
+  const lead = mode === 'bend' ? 'Both loops last 4 seconds. The second accelerates, then gives the time back.' :
+    mode === 'corrected' ? 'B keeps its tempo changes. Moving three notes to new ticks restores all eight attack times.' :
+    mode === 'frame' ? 'One tick separates these attacks. Change the sample rate to see when their frame numbers split.' :
+    'Compared ' + r.attacks + ' attacks using the reference and export clocks.';
+  tell('desc', lead);
+  tell('why', r.moved ? 'The first change is attack ' + r.first +
+    '. The peak is attack ' + r.peak + ' on channel ' + hit.channel + ', pitch ' + hit.pitch +
+    '. Its exact shift is ' + hit.deltaUs + ' microseconds. ' +
+    (r.framesChanged === 0 ? 'Every moved attack still rounds to its original frame.' : '') :
+    'All paired attacks share the same exact elapsed time. The reference has ' + r.reference.ppq +
+    ' PPQ. The export has ' + r.candidate.ppq + ' PPQ.');
+  el('plot').innerHTML = plot(r);
+  metric('Moved attacks', r.moved + ' / ' + r.attacks);
+  metric('Peak shift', peak);
+  metric('Moved across frames', r.framesChanged + ' / ' + r.attacks);
+  metric('End shift', nice(r.end.deltaMs) + ' ms');
+  const allowed = Math.max(r.end.a.ms, r.end.b.ms) <= 20000 && r.attacks <= 96;
+  player.forEach(button => { button.disabled = !allowed; });
+  tell('ear', allowed ? 'A clicks low · B clicks high' : 'Click preview covers up to 20 s and 96 attacks.');
+  el('save').disabled = false;
+  const show = r.rows.slice(0, 200);
+  for (const key of ['first', 'peak']) {
+    if (r[key] > 200 && !show.includes(r.rows[r[key] - 1])) {
+      show.splice(199 - (key === 'first' ? 1 : 0), 1, r.rows[r[key] - 1]);
+    }
+  }
+  for (const row of show.sort((x,y) => x.index-y.index)) {
+    const tr = document.createElement('tr');
+    if (!row.matches) tr.className = 'shift';
+    for (const item of [row.index, row.channel + ' / ' + row.pitch, row.tickA, row.tickB,
+      nice(row.a.ms), nice(row.b.ms), nice(row.deltaMs), row.deltaFrames]) {
+      const td = document.createElement('td');
+      td.textContent = item;
+      tr.append(td);
+    }
+    el('list').append(tr);
+  }
+}
+function select(name) {
+  generation++;
+  mode = name;
+  cases.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.case === name)));
+  for (const key of ['a', 'b']) el(key).value = '';
+  tell('la', 'Choose reference A');
+  tell('lb', 'Choose export B');
+  tell('inputStatus', '');
+  pair = name === 'frame' ? [example('frame-a'), example('frame-b')] :
+    [example('straight'), example(name)];
+  render();
+}
+async function updateLocal() {
+  const token = ++generation;
+  mode = 'own';
+  pair = null;
+  reset();
+  cases.forEach(b => b.setAttribute('aria-pressed', 'false'));
+  const a = el('a').files[0], b = el('b').files[0];
+  tell('la', a ? 'Replace reference A' : 'Choose reference A');
+  tell('lb', b ? 'Replace export B' : 'Choose export B');
+  const message = !a || !b ? 'Choose the other file to continue.' : 'Reading locally…';
+  tell('title', 'Compare two exports');
+  tell('desc', message);
+  tell('inputStatus', message);
+  tell('ear', 'Waiting for files');
+  if (!a || !b) return;
+  if (a.size > MAX_BYTES || b.size > MAX_BYTES) {
+    tell('inputStatus', 'File too large.');
+    warn('Choose files of at most 4 MiB each.');
+    return;
+  }
+  try {
+    const data = await Promise.all([a.arrayBuffer(), b.arrayBuffer()]);
+    if (token !== generation) return;
+    pair = data.map(bytes => new Uint8Array(bytes));
+    render();
+    tell('inputStatus', report ? 'Compared in this browser.' : 'See the review message above.');
+  } catch {
+    if (token !== generation) return;
+    tell('inputStatus', 'Could not read files.');
+    warn('Could not read local files.');
+  }
+}
+async function play(which) {
+  halt();
+  if (!report) return;
+  let ctx;
+  try {
+    ctx = new AudioContext();
+    audio = ctx;
+    el('stop').disabled = false;
+    await ctx.resume();
+    if (audio !== ctx) return;
+    const start = ctx.currentTime + 0.09;
+    const sides = which === 'play' ? ['a', 'b'] : which === 'left' ? ['a'] : ['b'];
+    const bus = ctx.createGain(), limiter = ctx.createDynamicsCompressor();
+    bus.gain.value = 0.075;
+    bus.connect(limiter).connect(ctx.destination);
+    for (const event of report.rows) {
+      for (const side of sides) {
+        const time = start + event[side].ms / 1000;
+        const oscillator = ctx.createOscillator(), envelope = ctx.createGain();
+        oscillator.frequency.value = side === 'a' ? 554 : 1108;
+        envelope.gain.setValueAtTime(0, time);
+        envelope.gain.linearRampToValueAtTime(1, time + 0.002);
+        envelope.gain.exponentialRampToValueAtTime(0.0001, time + 0.075);
+        oscillator.connect(envelope).connect(bus);
+        oscillator.start(time);
+        oscillator.stop(time + 0.08);
+      }
+    }
+    tell('ear', 'Playing ' + sides.join(' + ').toUpperCase() + ' · Clicks only');
+    timer = setTimeout(halt, Math.max(report.end.a.ms, report.end.b.ms) + 250);
+  } catch {
+    if (!ctx || audio === ctx) {
+      halt();
+      tell('ear', 'Audio unavailable. Use the timing table.');
+    }
+  }
+}
+player.forEach(button => { button.onclick = () => play(button.id); });
+el('stop').onclick = halt;
+window.addEventListener('pagehide', halt);
+cases.forEach(button => { button.onclick = () => select(button.dataset.case); });
+el('rate').onchange = () => { if (pair) render(); };
+for (const key of ['a', 'b']) el(key).onchange = updateLocal;
+el('save').onclick = () => {
+  if (!report) return;
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], {type: 'application/json'}));
+  link.download = 'onset-report.json';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+};
+select('bend');
+
+</script>
+</body>
+</html>

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>MIDI Onset Lab</title>
+<style>
+:root{color-scheme:light;--ink:#152934;--soft:#49616b;--paper:#f5f4ed;--edge:#cbd2ce;--green:#056952}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink)}
+main{max-width:1080px;width:92%;margin:0 auto;padding:30px 0 52px}section,header,footer{margin:18px 0}
+.brand,.tag,label,th,.small{font:600 12px/1.5 ui-monospace,monospace;letter-spacing:.07em;text-transform:uppercase}
+header,.row,.control,.choices,.audio{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.row,header{justify-content:space-between}
+header{border-bottom:1px solid var(--edge);padding-bottom:12px;margin-top:0}.brand{letter-spacing:.14em}.brand i{display:inline-block;width:24px;height:15px;margin-right:9px;vertical-align:middle;background:repeating-linear-gradient(100deg,var(--green) 0 3px,transparent 3px 7px)}
+h1{font-size:clamp(29px,4.4vw,54px);line-height:1.08;letter-spacing:-.045em;margin:26px 0 8px;max-width:980px}p{margin:5px 0 12px;color:var(--soft)}.tag{color:var(--green)}.choices{gap:5px}
+button,select,.pick{line-height:1.2;font-family:inherit;font-size:14px;font-weight:600;padding:10px 14px;border:1px solid #a7b4b4;background:transparent;border-radius:8px;color:var(--ink);cursor:pointer}
+button:hover,select:hover,.pick:hover{background:#e3e9e4}button[aria-pressed=true],button.primary{background:var(--ink);border-color:var(--ink);color:#fff}button:disabled{opacity:.52;cursor:default}
+button:focus-visible,select:focus-visible,summary:focus-visible,.pick:focus-within{outline:3px solid #086c89;outline-offset:3px}.note{font-size:14px;color:var(--soft)}
+#plot{display:flex;border-radius:16px;overflow:hidden;background:var(--ink);align-items:center;justify-content:center}#plot svg{width:100%;min-width:0;height:auto}
+#plot p{color:#fff;padding:48px 28px;font-size:18px}#metrics{display:grid;grid-template-columns:repeat(4,1fr);padding:16px 0;border-block:1px solid var(--edge);gap:16px;margin-bottom:16px}
+#metrics b{display:block;font-size:clamp(21px,3vw,32px);letter-spacing:-.04em;font-variant-numeric:tabular-nums}#metrics .small{color:var(--soft)}
+.lower{background:#fffef9;border:1px solid var(--edge);border-radius:12px;padding:16px 20px}.lower summary{font-weight:650;cursor:pointer;line-height:1.6}
+.picks{display:flex;gap:12px;flex-wrap:wrap;margin:14px 0 8px}.pick{position:relative;text-transform:none;letter-spacing:normal;overflow:hidden}.pick input{position:absolute;width:100%;height:100%;opacity:0;inset:0;cursor:pointer}
+.scroll{overflow:auto;max-height:340px}table{width:100%;border-collapse:collapse;white-space:nowrap;font-variant-numeric:tabular-nums;text-align:right}
+td,th{padding:8px 12px;border-bottom:1px solid #e2e5df}th{color:var(--soft);position:sticky;top:0;background:#fffef9}td:first-child,th:first-child{text-align:left}
+tr.shift{background:#fff0dc}code,pre{font:13px/1.6 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}footer{font-size:14px;color:var(--soft)}details+details{border-top:1px solid var(--edge);margin-top:12px;padding-top:12px}
+@media(max-width:680px){main{padding-top:18px}.row{gap:12px}button,select{padding:10px;font-size:13px}.choices{gap:5px}#metrics{grid-template-columns:repeat(2,1fr)}#plot{overflow:auto;justify-content:flex-start}#plot svg{min-width:570px}.lower{padding:12px}.note{font-size:13px}.small,.tag,.brand{font-size:11px}}
+</style>
+</head>
+<body>
+<main>
+<header><span class="brand"><i></i>MIDI Onset Lab</span><span class="tag">Offline · No uploads</span></header>
+<h1 id="title">Same length, different timing</h1>
+<p id="desc" aria-live="polite"></p>
+<section class="row">
+<div class="choices" aria-label="Examples"><button data-case="bend">Hidden drift</button><button data-case="corrected">Retimed hits</button><button data-case="frame">Below one frame</button></div>
+<div class="control"><label for="rate">Sample rate</label><select id="rate"><option>44100</option><option selected>48000</option><option>96000</option><option>192000</option></select><span>Hz</span></div>
+</section>
+<div id="plot"></div>
+<section class="row">
+<div class="audio"><button id="play" class="primary">Play both</button><button id="left">A only</button><button id="right">B only</button><button id="stop" disabled>Stop</button></div>
+<span id="ear" class="note" role="status">A clicks low · B clicks high</span>
+</section>
+<div id="metrics"></div>
+<section class="lower">
+<details id="local"><summary>Compare your own MIDI files</summary>
+<p class="note">Format 0 or 1, PPQ time, single port, 4 MiB each. Filenames and song text stay out of reports. Choose two local files to compare them automatically.</p>
+<div class="picks"><label class="pick"><span id="la">Choose reference A</span><input id="a" type="file" accept=".mid,.midi" aria-label="Choose reference A"></label><label class="pick"><span id="lb">Choose export B</span><input id="b" type="file" accept=".mid,.midi" aria-label="Choose export B"></label></div>
+<p id="inputStatus" role="status" class="note"></p></details>
+<details id="data"><summary>Inspect individual attacks</summary>
+<p class="note">B minus A. Early arrivals have negative values. Attack numbering starts at 1. The view shows up to 200 rows, including the first change and the peak.</p>
+<div class="scroll"><table><thead><tr><th>#</th><th>Ch / pitch</th><th>A tick</th><th>B tick</th><th>A ms</th><th>B ms</th><th>Δ ms</th><th>Δ frames</th></tr></thead><tbody id="list"></tbody></table></div>
+<p><button id="save">Save full JSON locally</button></p>
+<p class="note">A full report includes numerical note and timing information. Share it only if appropriate.</p></details>
+<details><summary>How to check the result</summary>
+<p id="why"></p>
+<p>Each file has its own clock. Sum the elapsed ticks times the tempo in effect, divide by PPQ and round only the absolute sample positions. Pair the nth attack per channel and pitch. End time includes silence. This test leaves note lengths, pedals and audio rendering out.</p>
+<p>Use <code>npm run verify</code> in the source repository to check the Knolo search for “Can the drummer drift in the middle?” The following is the bundled example citation. It covers the search only. This static page makes no queries.</p><pre id="cite"></pre></details>
+</section>
+<footer>Original synthetic examples · Apache-2.0 · Click sounds illustrate attack timing only.</footer>
+</main>
+<script type="module">
+/* BUNDLE */
+</script>
+</body>
+</html>
